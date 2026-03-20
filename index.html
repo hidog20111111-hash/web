@@ -138,12 +138,15 @@
         <header>
           <h1>資料預填系統</h1>
         </header>
-        <section>
+        <form id="prefillForm" autocomplete="on">
+          <section>
           <div class="form-floating mb-3">
             <input
               type="text"
               class="form-control"
               id="inputName"
+              name="fullName"
+              autocomplete="name"
               placeholder="請輸入姓名"
             />
             <label for="inputName">姓名</label>
@@ -153,24 +156,32 @@
               type="text"
               class="form-control"
               id="inputId"
+              name="idNumber"
+              autocomplete="on"
               placeholder="請輸入身分證字號"
             />
             <label for="inputId">身分證字號</label>
           </div>
-          <div class="form-floating mb-3">
-            <input
-              type="date"
-              class="form-control"
-              id="inputBirthday"
-              placeholder="請輸入生日"
-            />
-            <label for="inputBirthday">生日</label>
-          </div>
-          <div class="form-floating mb-3">
+          <div class="form-floating mb-2">
             <input
               type="text"
               class="form-control"
+              id="inputBirthday"
+              name="birthday"
+              autocomplete="bday"
+              inputmode="numeric"
+              maxlength="10"
+              placeholder="YYYY-MM-DD"
+            />
+            <label for="inputBirthday">生日(西元年YYYY-MM-DD)</label>
+          </div>
+          <div class="form-floating mb-3">
+            <input
+              type="tel"
+              class="form-control"
               id="inputPhone"
+              name="phone"
+              autocomplete="tel"
               placeholder="請輸入電話"
             />
             <label for="inputPhone">電話</label>
@@ -180,6 +191,8 @@
               type="text"
               class="form-control"
               id="inputAddress"
+              name="address"
+              autocomplete="street-address"
               placeholder="請輸入住址"
             />
             <label for="inputAddress">住址(可收到信件通知的地址)</label>
@@ -188,6 +201,8 @@
             <select
               class="form-select"
               id="inputEducation"
+              name="education"
+              autocomplete="on"
               aria-label="Floating label select example"
             >
               <option selected disabled>請選擇您的學歷</option>
@@ -200,10 +215,11 @@
             </select>
             <label for="inputEducation">學歷</label>
           </div>
-        </section>
-        <button type="submit" class="btn btn-primary w-100 submit-btn">
-          送出資料
-        </button>
+          </section>
+          <button type="submit" class="btn btn-primary w-100 submit-btn">
+            送出資料
+          </button>
+        </form>
       </div>
     </div>
 
@@ -313,7 +329,7 @@
     const inputPhone = document.getElementById("inputPhone")
     const inputAddress = document.getElementById("inputAddress")
     const inputEducation = document.getElementById("inputEducation")
-    const submitButton = document.querySelector(".submit-btn")
+    const prefillForm = document.getElementById("prefillForm")
     const modalElement = document.getElementById("myModal")
 
     const resetFormState = () => {
@@ -333,14 +349,68 @@
       modal.show()
     }
 
-    submitButton.addEventListener("click", (e) => {
+    const normalizeBirthday = (rawBirthday) => {
+      const value = rawBirthday.trim()
+      if (!value) {
+        return ""
+      }
+
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return value
+      }
+
+      const simpleDateMatch = value.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})$/)
+      if (simpleDateMatch) {
+        const [, year, month, day] = simpleDateMatch
+        return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`
+      }
+
+      return ""
+    }
+
+    const formatBirthdayInput = (rawValue) => {
+      const digitsOnly = rawValue.replace(/\D/g, "").slice(0, 8)
+      if (digitsOnly.length < 4) {
+        return digitsOnly
+      }
+      if (digitsOnly.length === 4) {
+        return `${digitsOnly}-`
+      }
+      if (digitsOnly.length < 6) {
+        return `${digitsOnly.slice(0, 4)}-${digitsOnly.slice(4)}`
+      }
+      if (digitsOnly.length === 6) {
+        return `${digitsOnly.slice(0, 4)}-${digitsOnly.slice(4, 6)}-`
+      }
+      return `${digitsOnly.slice(0, 4)}-${digitsOnly.slice(4, 6)}-${digitsOnly.slice(6)}`
+    }
+
+    inputBirthday.addEventListener("input", () => {
+      inputBirthday.value = formatBirthdayInput(inputBirthday.value)
+    })
+
+    prefillForm.addEventListener("submit", (e) => {
       e.preventDefault() // 防止表單提交後頁面刷新
       const nameValue = inputName.value
       const idValue = inputId.value
-      const birthdayValue = inputBirthday.value
+      const birthdayValue = normalizeBirthday(inputBirthday.value)
       const phoneValue = inputPhone.value
       const addressValue = inputAddress.value
       const educationValue = inputEducation.value
+
+      if (!birthdayValue) {
+        Swal.fire({
+          icon: "warning",
+          title: "生日格式不正確",
+          text: "請輸入 YYYY-MM-DD，例如 1990-08-17",
+          confirmButtonText: "好，我知道了",
+          confirmButtonColor: "#0d6efd",
+        })
+        inputBirthday.focus()
+        return
+      }
+
+      inputBirthday.value = birthdayValue
 
       // 簡單的欄位檢查
       if (
